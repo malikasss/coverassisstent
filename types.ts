@@ -14,7 +14,11 @@ export enum ImageSize {
 }
 
 export type GradientType = 'linear' | 'radial';
-export type TextBackdropType = 'none' | 'solid' | 'glass' | 'neon' | 'brush' | 'tape' | 'sketch' | 'glitch-box' | 'comic' | 'gradient-pop' | 'marker' | 'paper';
+export type TextBackdropType = 
+  | 'none' | 'solid' | 'glass' | 'neon' | 'brush' | 'tape' | 'sketch' 
+  | 'glitch-box' | 'comic' | 'gradient-pop' | 'marker' | 'paper' | 'custom'
+  | 'chalkboard' | 'blueprint' | 'barcode' | 'wood-grain' | 'torn-paper';
+
 export type TextEffect = 'none' | 'echo' | 'glitch' | 'shadow-3d' | 'gradient-gold' | 'gradient-sunset';
 
 export type FontFamily = 
@@ -77,7 +81,7 @@ export interface DesignState {
   backgroundBlur: number; // 0-50 px
   vignette: number; // 0-1 intensity
   
-  // Gradient Overlay
+  // Global Gradient Overlay (Image)
   gradientType: GradientType;
   gradientStartColor: string; // Hex
   gradientEndColor: string; // Hex
@@ -87,19 +91,43 @@ export interface DesignState {
   // Typography - Global
   fontFamily: FontFamily;
   baseFontSize: number; // 8-200
-  textColor: string; // Hex (Default base color)
+  
+  // Text Fill (Solid or Gradient)
+  textFillType: 'solid' | 'linear' | 'radial';
+  textColor: string; // Hex (used if solid)
+  textGradientStartColor: string;
+  textGradientEndColor: string;
+  textGradientAngle: number;
+  textOpacity: number; // 0-1
+  
   textYOffset: number; // Vertical offset pixels
   textXOffset: number; // Horizontal offset pixels
   textAlign: TextAlign;
   letterSpacing: number; // px
-  lineHeight: number; // multiplier (e.g. 1.2)
+  lineHeight: number; // multiplier
   
   // Typography - Advanced Detail
   textShadowColor: string;
   textShadowBlur: number;
+  textShadowOffsetX: number;
+  textShadowOffsetY: number;
+  textShadowOpacity: number;
+
   textStrokeColor: string;
   textStrokeWidth: number;
-  textBackdrop: TextBackdropType;
+  textStrokeOpacity: number;
+
+  // Backdrop Advanced
+  textBackdrop: TextBackdropType; // Presets or 'custom'
+  textBackdropColor: string;
+  textBackdropOpacity: number;
+  textBackdropPadding: number;
+  textBackdropCornerRadius: number;
+  textBackdropGradientType: 'none' | 'linear' | 'radial';
+  textBackdropGradientStart: string;
+  textBackdropGradientEnd: string;
+  textBackdropGradientAngle: number;
+
   textEffect: TextEffect;
   textStyles: TextStyle[]; // Per-character/range styling
 
