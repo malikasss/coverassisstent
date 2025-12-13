@@ -19,17 +19,20 @@ interface CanvasPreviewProps {
   saturation?: number;
   sepia?: number;
   hueRotate?: number;
-  roundedCorners?: boolean;
+  roundedCorners?: number;
   backgroundBlur?: number;
   vignette?: number;
   
   // Gradient
   gradientType?: GradientType;
-  gradientColor?: string;
+  gradientStartColor?: string;
+  gradientEndColor?: string;
+  gradientAngle?: number;
   gradientOpacity?: number;
 
   // Typography
   fontFamily?: FontFamily;
+  baseFontSize?: number;
   textColor?: string;
   textYOffset?: number;
   textXOffset?: number;
@@ -68,6 +71,14 @@ const lightenColor = (hex: string, percent: number) => {
     return '#' + (0x1000000 + (R<255?R<1?0:R:255)*0x10000 + (G<255?G<1?0:G:255)*0x100 + (B<255?B<1?0:B:255)).toString(16).slice(1);
 };
 
+// Helper: Convert hex to rgba
+const hexToRgba = (hex: string, alpha: number) => {
+    const r = parseInt(hex.slice(1, 3), 16);
+    const g = parseInt(hex.slice(3, 5), 16);
+    const b = parseInt(hex.slice(5, 7), 16);
+    return `rgba(${r},${g},${b},${alpha})`;
+};
+
 const CanvasPreview = forwardRef<CanvasHandle, CanvasPreviewProps>(({ 
   mainImage, 
   backgroundImage, 
@@ -82,13 +93,16 @@ const CanvasPreview = forwardRef<CanvasHandle, CanvasPreviewProps>(({
   saturation = 100,
   sepia = 0,
   hueRotate = 0,
-  roundedCorners = false,
+  roundedCorners = 0,
   vignette = 0,
   gradientType = 'linear',
-  gradientColor = '#000000',
+  gradientStartColor = '#000000',
+  gradientEndColor = '#000000',
+  gradientAngle = 0,
   gradientOpacity = 0.8,
   backgroundBlur = 0,
   fontFamily = 'Inter',
+  baseFontSize = 40,
   textColor = '#FFFFFF',
   textYOffset = 0,
   textXOffset = 0,
@@ -191,37 +205,46 @@ const CanvasPreview = forwardRef<CanvasHandle, CanvasPreviewProps>(({
       }
 
       // Draw Gradient Overlay
-      if (textOverlay) {
+      if (gradientOpacity > 0) {
         ctx.save();
-        let gradient;
+        ctx.globalAlpha = gradientOpacity;
         
-        // Convert hex to rgb for opacity handling
-        const r = parseInt(gradientColor.slice(1, 3), 16);
-        const g = parseInt(gradientColor.slice(3, 5), 16);
-        const b = parseInt(gradientColor.slice(5, 7), 16);
-        const rgb = `${r},${g},${b}`;
-
         if (gradientType === 'radial') {
-           gradient = ctx.createRadialGradient(
-             width / 2, height, 0, 
-             width / 2, height, height * 0.6
-           );
-           gradient.addColorStop(0, `rgba(${rgb},${gradientOpacity})`);
-           gradient.addColorStop(0.6, `rgba(${rgb},${gradientOpacity * 0.5})`);
-           gradient.addColorStop(1, `rgba(${rgb},0)`);
+           const cx = width / 2;
+           const cy = height / 2;
+           const radius = Math.max(width, height) * 0.8;
+           const gradient = ctx.createRadialGradient(cx, cy, 0, cx, cy, radius);
+           gradient.addColorStop(0, gradientStartColor);
+           gradient.addColorStop(1, gradientEndColor);
            ctx.fillStyle = gradient;
-           ctx.fillRect(0, 0, width, height);
         } else {
-           gradient = ctx.createLinearGradient(0, height * 0.5, 0, height);
-           gradient.addColorStop(0, `rgba(${rgb},0)`);
-           gradient.addColorStop(0.4, `rgba(${rgb},${gradientOpacity * 0.5})`);
-           gradient.addColorStop(1, `rgba(${rgb},${gradientOpacity})`);
-           ctx.fillStyle = gradient;
-           ctx.fillRect(0, height * 0.4, width, height * 0.6); 
-        }
-        ctx.restore();
+           // Angle calculation for linear gradient
+           // CSS-like: 0deg is Top to Bottom? No, CSS 0deg is Bottom to Top. 
+           // Let's use standard unit circle or CSS convention. Let's do CSS convention: 180deg = top to bottom.
+           const angleRad = (gradientAngle - 90) * (Math.PI / 180);
+           
+           // Calculate gradient points on a large circle covering the canvas
+           const r = Math.sqrt(width * width + height * height) / 2;
+           const cx = width / 2;
+           const cy = height / 2;
+           
+           const x1 = cx + Math.cos(angleRad) * r;
+           const y1 = cy + Math.sin(angleRad) * r;
+           const x0 = cx - Math.cos(angleRad) * r;
+           const y0 = cy - Math.sin(angleRad) * r;
 
-        // --- Advanced Text Rendering ---
+           const gradient = ctx.createLinearGradient(x0, y0, x1, y1);
+           gradient.addColorStop(0, gradientStartColor);
+           gradient.addColorStop(1, gradientEndColor);
+           ctx.fillStyle = gradient;
+        }
+        
+        ctx.fillRect(0, 0, width, height);
+        ctx.restore();
+      }
+
+      // --- Advanced Text Rendering ---
+      if (textOverlay) {
         renderRichText(ctx);
       } else {
           textBoundsRef.current = null;
@@ -231,16 +254,9 @@ const CanvasPreview = forwardRef<CanvasHandle, CanvasPreviewProps>(({
     // Helper function to render text character by character
     const renderRichText = (ctx: CanvasRenderingContext2D) => {
         // 1. Font Setup
-        let fontSize = Math.max(24, width * 0.08); 
-        // Adjust font sizes for specific families
-        if (fontFamily === 'Dancing Script') fontSize *= 1.2;
-        if (fontFamily === 'Bebas Neue') fontSize *= 1.2;
-        if (fontFamily === 'Oswald') fontSize *= 1.1;
-        if (fontFamily === 'Anton') fontSize *= 1.1;
-        if (fontFamily === 'Great Vibes') fontSize *= 1.5;
-        if (fontFamily === 'Amatic SC') fontSize *= 1.5;
-        if (fontFamily === 'Righteous') fontSize *= 1.1;
-
+        // Use user defined baseFontSize
+        let fontSize = baseFontSize;
+        
         const isDisplayFont = ['Bebas Neue', 'Oswald', 'Anton', 'Righteous', 'Amatic SC', 'Great Vibes', 'Cinzel'].includes(fontFamily);
         let fontWeight = isDisplayFont ? '400' : '700';
 
@@ -603,8 +619,8 @@ const CanvasPreview = forwardRef<CanvasHandle, CanvasPreviewProps>(({
       mainImage, backgroundImage, textOverlay, width, height, 
       mainImageScale, mainImageX, mainImageY, 
       brightness, contrast, saturation, sepia, hueRotate, roundedCorners, vignette,
-      gradientType, gradientColor, gradientOpacity, backgroundBlur, 
-      fontFamily, textColor, textYOffset, textXOffset,
+      gradientType, gradientStartColor, gradientEndColor, gradientAngle, gradientOpacity, backgroundBlur, 
+      fontFamily, baseFontSize, textColor, textYOffset, textXOffset,
       textAlign, letterSpacing, lineHeight, textShadowColor, textShadowBlur, 
       textStrokeColor, textStrokeWidth, textBackdrop, textStyles, textEffect
     ]);
@@ -742,12 +758,13 @@ const CanvasPreview = forwardRef<CanvasHandle, CanvasPreviewProps>(({
       ctx: CanvasRenderingContext2D, 
       img: HTMLImageElement, 
       bounds: { x: number, y: number, w: number, h: number },
-      round: boolean
+      radius: number
   ) => {
-    if (round) {
+    if (radius > 0) {
       ctx.beginPath();
-      const radius = Math.min(bounds.w, bounds.h) * 0.08; 
-      ctx.roundRect(bounds.x, bounds.y, bounds.w, bounds.h, radius);
+      // Ensure radius doesn't exceed half the dimension
+      const r = Math.min(radius, Math.min(bounds.w, bounds.h) / 2);
+      ctx.roundRect(bounds.x, bounds.y, bounds.w, bounds.h, r);
       ctx.clip();
     }
     ctx.drawImage(img, 0, 0, img.width, img.height, bounds.x, bounds.y, bounds.w, bounds.h);

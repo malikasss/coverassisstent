@@ -73,17 +73,20 @@ export interface DesignState {
   sepia: number;      // 0-100, default 0
   hueRotate: number;  // 0-360, default 0
 
-  roundedCorners: boolean;
-  backgroundBlur: number; // 0-20 px
+  roundedCorners: number; // 0-100 px
+  backgroundBlur: number; // 0-50 px
   vignette: number; // 0-1 intensity
   
   // Gradient Overlay
   gradientType: GradientType;
-  gradientColor: string; // Hex
+  gradientStartColor: string; // Hex
+  gradientEndColor: string; // Hex
+  gradientAngle: number; // 0-360
   gradientOpacity: number; // 0-1
   
   // Typography - Global
   fontFamily: FontFamily;
+  baseFontSize: number; // 8-200
   textColor: string; // Hex (Default base color)
   textYOffset: number; // Vertical offset pixels
   textXOffset: number; // Horizontal offset pixels
